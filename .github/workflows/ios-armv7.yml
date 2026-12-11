@@ -2445,6 +2445,105 @@ jobs:
           patch -p1 --no-backup-if-mismatch < /tmp/carnage_ios.patch
           ls src/GlesCompat.h src/GraphicsDevice_IOS.inl src/TouchControls.cpp gamedata/shaders_es2
 
+      - name: Fix the ES2 palettes table (palette atlas 2048x1024 instead of 256x512)
+        run: |
+          set -e
+          python3 - <<'CRPAL_EOF'
+          import re, sys
+
+          def edit(path, fn):
+              s = open(path, encoding='utf-8').read()
+              n = fn(s)
+              assert n != s, "no change in " + path
+              open(path, 'w', encoding='utf-8').write(n)
+
+          def once(s, old, new):
+              assert s.count(old) == 1, "expected exactly one match for: " + old[:60]
+              return s.replace(old, new)
+
+          # 1) constants: palettes live in a 2048 x 1024 atlas, 8 palettes (256 texels each) per row = 8192 palettes
+          def f_compat(s):
+              return once(s,
+                  "#define ES2_PALETTES_HEIGHT   512    // palettes texture is 256 x 512 RGBA",
+                  "#define ES2_PAL_COLS          8      // palettes per atlas row (8 x 256 = 2048 texels)\n"
+                  "#define ES2_PALETTES_WIDTH    2048   // palettes atlas is 2048 x 1024 RGBA = 8192 palettes\n"
+                  "#define ES2_PALETTES_HEIGHT   1024")
+          edit('src/GlesCompat.h', f_compat)
+
+          # 2) GLSL preamble
+          def f_prog(s):
+              return once(s,
+                  '    "#define ES2_PALETTES_HEIGHT " ES2_STR(ES2_PALETTES_HEIGHT) ".0\\n"\n',
+                  '    "#define ES2_PALETTES_HEIGHT " ES2_STR(ES2_PALETTES_HEIGHT) ".0\\n"\n'
+                  '    "#define ES2_PALETTES_WIDTH " ES2_STR(ES2_PALETTES_WIDTH) ".0\\n"\n'
+                  '    "#define ES2_PAL_COLS " ES2_STR(ES2_PAL_COLS) ".0\\n"\n')
+          edit('src/GpuProgram.cpp', f_prog)
+
+          # 3) shaders
+          def f_sprites(s):
+              return once(s,
+                  "    vec4 texelColor = texture2D(tex_3, vec2((palColor + 0.5) / 256.0, (floor(PaletteIndex + 0.5) + 0.5) / ES2_PALETTES_HEIGHT));",
+                  "    float pal = floor(PaletteIndex + 0.5);\n"
+                  "    float palRow = floor(pal / ES2_PAL_COLS);\n"
+                  "    float palCol = pal - palRow * ES2_PAL_COLS;\n"
+                  "    vec4 texelColor = texture2D(tex_3, vec2((palCol * 256.0 + palColor + 0.5) / ES2_PALETTES_WIDTH, (palRow + 0.5) / ES2_PALETTES_HEIGHT));")
+          edit('gamedata/shaders_es2/sprites.glsl', f_sprites)
+
+          def f_city(s):
+              return once(s,
+                  "    vec4 texelColor = texture2D(tex_3, vec2((palColor + 0.5) / 256.0, (paletteIndex + 0.5) / ES2_PALETTES_HEIGHT));",
+                  "    float palRow = floor(paletteIndex / ES2_PAL_COLS);\n"
+                  "    float palCol = paletteIndex - palRow * ES2_PAL_COLS;\n"
+                  "    vec4 texelColor = texture2D(tex_3, vec2((palCol * 256.0 + palColor + 0.5) / ES2_PALETTES_WIDTH, (palRow + 0.5) / ES2_PALETTES_HEIGHT));")
+          edit('gamedata/shaders_es2/city_mesh.glsl', f_city)
+
+          # 4) C++ upload
+          def f_sm(s):
+              pat = re.compile(
+                  r"    mPalettesTable = gGraphicsDevice\.CreateTexture2D\(eTextureFormat_RGBA8, 256, textureHeight, nullptr\);[ \t]*\n"
+                  r"    debug_assert\(mPalettesTable\);\n"
+                  r"    // upload texels\n"
+                  r"    mPalettesTable->Upload\(0, 0, 0, 256, std::min<int>\(textureHeight, static_cast<int>\(cityStyle\.mPalettes\.size\(\)\)\), cityStyle\.mPalettes\.data\(\)\);\n")
+              assert len(pat.findall(s)) == 1, "palettes upload block not found"
+              new = '''#ifdef CARNAGE_GLES2
+              {
+                  // ES2: no texture of 4096+ rows, so the palettes are packed ES2_PAL_COLS per row of a 2048 x 1024 atlas
+                  static_assert(sizeof(Palette256) == 256 * 4, "unexpected Palette256 layout");
+                  const int palCount = static_cast<int>(cityStyle.mPalettes.size());
+                  const int maxPals = ES2_PAL_COLS * ES2_PALETTES_HEIGHT;
+                  gConsole.LogMessage(eLogMessage_Info, "ES2 palettes: %d (atlas capacity %d), palette indices: %d",
+                      palCount, maxPals, static_cast<int>(cityStyle.mPaletteIndices.size()));
+                  if (palCount > maxPals)
+                  {
+                      gConsole.LogMessage(eLogMessage_Warning, "ES2 palettes atlas is too small: %d > %d", palCount, maxPals);
+                  }
+                  mPalettesTable = gGraphicsDevice.CreateTexture2D(eTextureFormat_RGBA8, ES2_PALETTES_WIDTH, ES2_PALETTES_HEIGHT, nullptr);
+                  debug_assert(mPalettesTable);
+                  if (mPalettesTable)
+                  {
+                      std::vector<unsigned char> packed(static_cast<size_t>(ES2_PALETTES_WIDTH) * ES2_PALETTES_HEIGHT * 4, 0);
+                      const int count = std::min(palCount, maxPals);
+                      for (int ipal = 0; ipal < count; ++ipal)
+                      {
+                          const size_t texel = static_cast<size_t>(ipal / ES2_PAL_COLS) * ES2_PALETTES_WIDTH + static_cast<size_t>(ipal % ES2_PAL_COLS) * 256;
+                          ::memcpy(&packed[texel * 4], &cityStyle.mPalettes[ipal], 256 * 4);
+                      }
+                      mPalettesTable->Upload(0, 0, 0, ES2_PALETTES_WIDTH, ES2_PALETTES_HEIGHT, packed.data());
+                  }
+              }
+          #else
+              mPalettesTable = gGraphicsDevice.CreateTexture2D(eTextureFormat_RGBA8, 256, textureHeight, nullptr); 
+              debug_assert(mPalettesTable);
+              // upload texels
+              mPalettesTable->Upload(0, 0, 0, 256, std::min<int>(textureHeight, static_cast<int>(cityStyle.mPalettes.size())), cityStyle.mPalettes.data());
+          #endif
+          '''
+              return pat.sub(lambda m: new, s)
+          edit('src/SpriteManager.cpp', f_sm)
+          print("palette atlas fix applied")
+          CRPAL_EOF
+          grep -n ES2_PAL src/GlesCompat.h
+
       - name: Write the iOS host (ios/)
         run: |
           set -e
