@@ -102,7 +102,7 @@ jobs:
           cat > /tmp/carnage_ios.patch <<'CRPATCH_EOF'
           diff -ruN orig/gamedata/shaders_es2/city_mesh.glsl port/gamedata/shaders_es2/city_mesh.glsl
           --- orig/gamedata/shaders_es2/city_mesh.glsl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/gamedata/shaders_es2/city_mesh.glsl	2026-12-01 08:32:11.130041271 +0000
+          +++ port/gamedata/shaders_es2/city_mesh.glsl	2026-12-02 11:38:18.548124654 +0000
           @@ -0,0 +1,85 @@
           +// GLSL ES 1.00 (OpenGL ES 2.0). Generated layout constants (ES2_*) come from the preamble in GpuProgram.cpp.
           +#ifdef VERTEX_SHADER
@@ -191,7 +191,7 @@ jobs:
           +#endif
           diff -ruN orig/gamedata/shaders_es2/debug.glsl port/gamedata/shaders_es2/debug.glsl
           --- orig/gamedata/shaders_es2/debug.glsl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/gamedata/shaders_es2/debug.glsl	2026-12-01 08:32:11.130066648 +0000
+          +++ port/gamedata/shaders_es2/debug.glsl	2026-12-02 11:38:18.548356740 +0000
           @@ -0,0 +1,30 @@
           +// GLSL ES 1.00 (OpenGL ES 2.0). Generated layout constants (ES2_*) come from the preamble in GpuProgram.cpp.
           +#ifdef VERTEX_SHADER
@@ -225,7 +225,7 @@ jobs:
           +#endif
           diff -ruN orig/gamedata/shaders_es2/gui.glsl port/gamedata/shaders_es2/gui.glsl
           --- orig/gamedata/shaders_es2/gui.glsl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/gamedata/shaders_es2/gui.glsl	2026-12-01 08:32:11.130059833 +0000
+          +++ port/gamedata/shaders_es2/gui.glsl	2026-12-02 11:38:18.548324520 +0000
           @@ -0,0 +1,35 @@
           +// GLSL ES 1.00 (OpenGL ES 2.0). Generated layout constants (ES2_*) come from the preamble in GpuProgram.cpp.
           +#ifdef VERTEX_SHADER
@@ -264,7 +264,7 @@ jobs:
           +#endif
           diff -ruN orig/gamedata/shaders_es2/particle.glsl port/gamedata/shaders_es2/particle.glsl
           --- orig/gamedata/shaders_es2/particle.glsl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/gamedata/shaders_es2/particle.glsl	2026-12-01 08:32:11.130072796 +0000
+          +++ port/gamedata/shaders_es2/particle.glsl	2026-12-02 11:38:18.548388353 +0000
           @@ -0,0 +1,40 @@
           +// GLSL ES 1.00 (OpenGL ES 2.0). Generated layout constants (ES2_*) come from the preamble in GpuProgram.cpp.
           +#ifdef VERTEX_SHADER
@@ -308,7 +308,7 @@ jobs:
           +#endif
           diff -ruN orig/gamedata/shaders_es2/sprites.glsl port/gamedata/shaders_es2/sprites.glsl
           --- orig/gamedata/shaders_es2/sprites.glsl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/gamedata/shaders_es2/sprites.glsl	2026-12-01 08:32:11.130053332 +0000
+          +++ port/gamedata/shaders_es2/sprites.glsl	2026-12-02 11:38:18.548283820 +0000
           @@ -0,0 +1,62 @@
           +// GLSL ES 1.00 (OpenGL ES 2.0). Generated layout constants (ES2_*) come from the preamble in GpuProgram.cpp.
           +#ifdef VERTEX_SHADER
@@ -374,7 +374,7 @@ jobs:
           +#endif
           diff -ruN orig/gamedata/shaders_es2/texture_color.glsl port/gamedata/shaders_es2/texture_color.glsl
           --- orig/gamedata/shaders_es2/texture_color.glsl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/gamedata/shaders_es2/texture_color.glsl	2026-12-01 08:32:11.130080918 +0000
+          +++ port/gamedata/shaders_es2/texture_color.glsl	2026-12-02 11:38:18.548421812 +0000
           @@ -0,0 +1,35 @@
           +// GLSL ES 1.00 (OpenGL ES 2.0). Generated layout constants (ES2_*) come from the preamble in GpuProgram.cpp.
           +#ifdef VERTEX_SHADER
@@ -413,7 +413,7 @@ jobs:
           +#endif
           diff -ruN orig/src/CarnageIOS.cpp port/src/CarnageIOS.cpp
           --- orig/src/CarnageIOS.cpp	1970-01-01 00:00:00.000000000 +0000
-          +++ port/src/CarnageIOS.cpp	2026-12-01 08:32:11.186133640 +0000
+          +++ port/src/CarnageIOS.cpp	2026-12-02 11:38:18.603013101 +0000
           @@ -0,0 +1,160 @@
           +#include "stdafx.h"
           +#include "CarnageIOS.h"
@@ -577,7 +577,7 @@ jobs:
           +#endif // CARNAGE_IOS
           diff -ruN orig/src/CarnageIOS.h port/src/CarnageIOS.h
           --- orig/src/CarnageIOS.h	1970-01-01 00:00:00.000000000 +0000
-          +++ port/src/CarnageIOS.h	2026-12-01 08:32:11.182151145 +0000
+          +++ port/src/CarnageIOS.h	2026-12-02 11:38:18.599286029 +0000
           @@ -0,0 +1,5 @@
           +#pragma once
           +
@@ -585,8 +585,8 @@ jobs:
           +// game systems from the game thread, once per frame, by GraphicsDevice::Present().
           +void CarnageIOS_PumpEvents();
           diff -ruN orig/src/FileSystem.cpp port/src/FileSystem.cpp
-          --- orig/src/FileSystem.cpp	2026-12-01 08:32:11.153725103 +0000
-          +++ port/src/FileSystem.cpp	2026-12-01 08:32:11.182819249 +0000
+          --- orig/src/FileSystem.cpp	2026-12-02 11:38:18.570755624 +0000
+          +++ port/src/FileSystem.cpp	2026-12-02 11:38:18.599929485 +0000
           @@ -1,6 +1,11 @@
            #include "stdafx.h"
            #include "FileSystem.h"
@@ -665,7 +665,7 @@ jobs:
                {
           diff -ruN orig/src/GlesCompat.h port/src/GlesCompat.h
           --- orig/src/GlesCompat.h	1970-01-01 00:00:00.000000000 +0000
-          +++ port/src/GlesCompat.h	2026-12-01 08:32:11.162924490 +0000
+          +++ port/src/GlesCompat.h	2026-12-02 11:38:18.579353156 +0000
           @@ -0,0 +1,249 @@
           +#pragma once
           +// ---------------------------------------------------------------------------
@@ -917,8 +917,8 @@ jobs:
           +#define GL_MAP_INVALIDATE_RANGE_BIT 0
           +#define GL_MAP_INVALIDATE_BUFFER_BIT 0
           diff -ruN orig/src/GpuBuffer.cpp port/src/GpuBuffer.cpp
-          --- orig/src/GpuBuffer.cpp	2026-12-01 08:32:11.151980577 +0000
-          +++ port/src/GpuBuffer.cpp	2026-12-01 08:32:11.181095081 +0000
+          --- orig/src/GpuBuffer.cpp	2026-12-02 11:38:18.569038829 +0000
+          +++ port/src/GpuBuffer.cpp	2026-12-02 11:38:18.598240524 +0000
           @@ -68,6 +68,7 @@
                }
            }
@@ -1099,8 +1099,8 @@ jobs:
           +}
           +#endif // CARNAGE_GLES2
           diff -ruN orig/src/GpuBuffer.h port/src/GpuBuffer.h
-          --- orig/src/GpuBuffer.h	2026-12-01 08:32:11.133699525 +0000
-          +++ port/src/GpuBuffer.h	2026-12-01 08:32:11.163205595 +0000
+          --- orig/src/GpuBuffer.h	2026-12-02 11:38:18.551613418 +0000
+          +++ port/src/GpuBuffer.h	2026-12-02 11:38:18.579630034 +0000
           @@ -12,6 +12,10 @@
                eBufferUsage mUsageHint;
                unsigned int mBufferLength; // user requested length, bytes
@@ -1113,8 +1113,8 @@ jobs:
            public:
                // @param bufferContent: Content type stored in buffer, cannot be changed 
           diff -ruN orig/src/GpuProgram.cpp port/src/GpuProgram.cpp
-          --- orig/src/GpuProgram.cpp	2026-12-01 08:32:11.136570563 +0000
-          +++ port/src/GpuProgram.cpp	2026-12-01 08:32:11.166104355 +0000
+          --- orig/src/GpuProgram.cpp	2026-12-02 11:38:18.554218989 +0000
+          +++ port/src/GpuProgram.cpp	2026-12-02 11:38:18.582351943 +0000
           @@ -3,7 +3,18 @@
            #include "GraphicsContext.h"
            #include "OpenGLDefs.h"
@@ -1151,8 +1151,8 @@ jobs:
                glCheckError();
            
           diff -ruN orig/src/GpuTexture2D.cpp port/src/GpuTexture2D.cpp
-          --- orig/src/GpuTexture2D.cpp	2026-12-01 08:32:11.158830151 +0000
-          +++ port/src/GpuTexture2D.cpp	2026-12-01 08:32:11.187940184 +0000
+          --- orig/src/GpuTexture2D.cpp	2026-12-02 11:38:18.575577061 +0000
+          +++ port/src/GpuTexture2D.cpp	2026-12-02 11:38:18.604845145 +0000
           @@ -5,6 +5,7 @@
            
            //////////////////////////////////////////////////////////////////////////
@@ -1190,8 +1190,8 @@ jobs:
            //////////////////////////////////////////////////////////////////////////
            
           diff -ruN orig/src/GpuTextureArray2D.cpp port/src/GpuTextureArray2D.cpp
-          --- orig/src/GpuTextureArray2D.cpp	2026-12-01 08:32:11.144619017 +0000
-          +++ port/src/GpuTextureArray2D.cpp	2026-12-01 08:32:11.173829604 +0000
+          --- orig/src/GpuTextureArray2D.cpp	2026-12-02 11:38:18.561624923 +0000
+          +++ port/src/GpuTextureArray2D.cpp	2026-12-02 11:38:18.590986984 +0000
           @@ -5,6 +5,7 @@
            
            //////////////////////////////////////////////////////////////////////////
@@ -1288,8 +1288,8 @@ jobs:
            
            void GpuTextureArray2D::SetSamplerState(eTextureFilterMode filtering, eTextureWrapMode repeating)
           diff -ruN orig/src/GraphicsContext.h port/src/GraphicsContext.h
-          --- orig/src/GraphicsContext.h	2026-12-01 08:32:11.137687780 +0000
-          +++ port/src/GraphicsContext.h	2026-12-01 08:32:11.167186114 +0000
+          --- orig/src/GraphicsContext.h	2026-12-02 11:38:18.555120074 +0000
+          +++ port/src/GraphicsContext.h	2026-12-02 11:38:18.583297402 +0000
           @@ -23,9 +23,16 @@
                    // note: mutual exclusion is used for different texture types
                    GpuTexture2D* mTexture2D = nullptr;
@@ -1308,8 +1308,8 @@ jobs:
                GpuProgram* mCurrentProgram;
                eTextureUnit mCurrentTextureUnit;
           diff -ruN orig/src/GraphicsDevice.cpp port/src/GraphicsDevice.cpp
-          --- orig/src/GraphicsDevice.cpp	2026-12-01 08:32:11.144676467 +0000
-          +++ port/src/GraphicsDevice.cpp	2026-12-01 08:32:11.173891044 +0000
+          --- orig/src/GraphicsDevice.cpp	2026-12-02 11:38:18.561682446 +0000
+          +++ port/src/GraphicsDevice.cpp	2026-12-02 11:38:18.591048177 +0000
           @@ -141,6 +141,7 @@
                debug_assert(!IsDeviceInited());
            }
@@ -1348,15 +1348,16 @@ jobs:
            void GraphicsDevice::EnableFullscreen(bool fullscreenEnabled)
            {
            #ifdef __EMSCRIPTEN__
-          @@ -466,6 +473,7 @@
+          @@ -409,6 +416,8 @@
                }
-               return texture;
            }
-          +#endif // CARNAGE_IOS
            
-           GpuProgram* GraphicsDevice::CreateRenderProgram()
+          +#endif // CARNAGE_IOS
+          +
+           GpuTexture2D* GraphicsDevice::CreateTexture2D()
            {
-          @@ -548,6 +556,9 @@
+               if (!IsDeviceInited())
+          @@ -548,6 +557,9 @@
            
                if (sourceBuffer)
                {
@@ -1366,7 +1367,7 @@ jobs:
                    SetupVertexAttributes(streamDefinition);
                }
            }
-          @@ -583,6 +594,21 @@
+          @@ -583,6 +595,21 @@
                }
            
                debug_assert(textureUnit < eTextureUnit_COUNT);
@@ -1388,7 +1389,7 @@ jobs:
                if (mGraphicsContext.mCurrentTextures[textureUnit].mTexture2D == texture)
                    return;
            
-          @@ -602,6 +628,21 @@
+          @@ -602,6 +629,21 @@
                }
            
                debug_assert(textureUnit < eTextureUnit_COUNT);
@@ -1410,7 +1411,7 @@ jobs:
                if (mGraphicsContext.mCurrentTextures[textureUnit].mTextureArray2D == texture)
                    return;
            
-          @@ -738,7 +779,23 @@
+          @@ -738,7 +780,23 @@
            
                GLenum primitives = EnumToGL(primitive);
                GLenum indicesTypeGL = EnumToGL(indices);
@@ -1434,7 +1435,7 @@ jobs:
                glCheckError();
            }
            
-          @@ -758,6 +815,7 @@
+          @@ -758,6 +816,7 @@
                glCheckError();
            }
            
@@ -1442,7 +1443,7 @@ jobs:
            void GraphicsDevice::Present()
            {
                if (!IsDeviceInited())
-          @@ -776,7 +834,9 @@
+          @@ -776,7 +835,9 @@
                }
                ProcessGamepadsInputs();
            }
@@ -1452,7 +1453,7 @@ jobs:
            void GraphicsDevice::ProcessGamepadsInputs()
            {
            #ifndef __EMSCRIPTEN__
-          @@ -822,6 +882,7 @@
+          @@ -822,6 +883,7 @@
                }
            #endif // __EMSCRIPTEN__
            }
@@ -1460,7 +1461,7 @@ jobs:
            
            void GraphicsDevice::SetViewportRect(const Rect& sourceRectangle)
            {
-          @@ -853,6 +914,7 @@
+          @@ -853,6 +915,7 @@
                ApplyScissorRect();
            }
            
@@ -1468,7 +1469,7 @@ jobs:
            void GraphicsDevice::UpdateFramebufferScale()
            {
                if (mGraphicsWindow == nullptr || mScreenResolution.x <= 0 || mScreenResolution.y <= 0)
-          @@ -880,6 +942,7 @@
+          @@ -880,6 +943,7 @@
                    framebufferSizex, framebufferSizey,
                    mFramebufferScale.x, mFramebufferScale.y);
            }
@@ -1476,7 +1477,7 @@ jobs:
            
            Rect GraphicsDevice::ToFramebufferRect(const Rect& sourceRectangle) const
            {
-          @@ -944,6 +1007,7 @@
+          @@ -944,6 +1008,7 @@
                return mGraphicsWindow != nullptr;
            }
            
@@ -1484,7 +1485,7 @@ jobs:
            bool GraphicsDevice::InitializeOGLExtensions()
            {
                // initialize opengl extensions
-          @@ -985,6 +1049,7 @@
+          @@ -985,6 +1050,7 @@
            
                return true;
            }
@@ -1492,7 +1493,7 @@ jobs:
            
            void GraphicsDevice::SetupVertexAttributes(const VertexFormat& streamDefinition)
            {
-          @@ -1034,7 +1099,7 @@
+          @@ -1034,7 +1100,7 @@
                if (mCurrentStates == renderStates && !forceState)
                    return;
            
@@ -1501,7 +1502,7 @@ jobs:
                // polygon mode
                if (forceState || (mCurrentStates.mFillMode != renderStates.mFillMode))
                {
-          @@ -1050,7 +1115,7 @@
+          @@ -1050,7 +1116,7 @@
                    ::glPolygonMode(GL_FRONT_AND_BACK, mode);
                    glCheckError();
                }
@@ -1510,7 +1511,7 @@ jobs:
            
                // depth testing
                if (forceState || !mCurrentStates.MatchFlags(renderStates, RenderStateFlags_DepthTest))
-          @@ -1183,6 +1248,7 @@
+          @@ -1183,6 +1249,7 @@
                mCurrentStates = renderStates;
            }
            
@@ -1518,7 +1519,7 @@ jobs:
            void GraphicsDevice::QueryGraphicsDeviceCaps()
            {
                mCaps.mFeatures[eGraphicsFeature_NPOT_Textures] = (GLEW_ARB_texture_non_power_of_two == GL_TRUE);
-          @@ -1198,6 +1264,7 @@
+          @@ -1198,6 +1265,7 @@
                gConsole.LogMessage(eLogMessage_Info, " - max array texture layers: %d", mCaps.mMaxArrayTextureLayers);
                gConsole.LogMessage(eLogMessage_Info, " - max texture buffer size: %d bytes", mCaps.mMaxTextureBufferSize);
            }
@@ -1526,7 +1527,7 @@ jobs:
            
            void GraphicsDevice::ActivateTextureUnit(eTextureUnit textureUnit)
            {
-          @@ -1209,3 +1276,7 @@
+          @@ -1209,3 +1277,7 @@
                ::glActiveTexture(GL_TEXTURE0 + textureUnit);
                glCheckError();
            }
@@ -1536,7 +1537,7 @@ jobs:
           +#endif
           diff -ruN orig/src/GraphicsDevice_IOS.inl port/src/GraphicsDevice_IOS.inl
           --- orig/src/GraphicsDevice_IOS.inl	1970-01-01 00:00:00.000000000 +0000
-          +++ port/src/GraphicsDevice_IOS.inl	2026-12-01 08:32:11.183602361 +0000
+          +++ port/src/GraphicsDevice_IOS.inl	2026-12-02 11:38:18.600674832 +0000
           @@ -0,0 +1,184 @@
           +// ---------------------------------------------------------------------------
           +// iOS backend of GraphicsDevice (OpenGL ES 2.0 through the native UIKit/EAGL host, see ios/src/app).
@@ -1723,8 +1724,8 @@ jobs:
           +
           +#endif // CARNAGE_IOS
           diff -ruN orig/src/ImGuiManager.cpp port/src/ImGuiManager.cpp
-          --- orig/src/ImGuiManager.cpp	2026-12-01 08:32:11.150747241 +0000
-          +++ port/src/ImGuiManager.cpp	2026-12-01 08:32:11.179931099 +0000
+          --- orig/src/ImGuiManager.cpp	2026-12-02 11:38:18.567781965 +0000
+          +++ port/src/ImGuiManager.cpp	2026-12-02 11:38:18.597088182 +0000
           @@ -1,4 +1,7 @@
            #include "stdafx.h"
           +#ifdef CARNAGE_IOS
@@ -1744,8 +1745,8 @@ jobs:
            
                ImDrawData* imGuiDrawData = ImGui::GetDrawData();
           diff -ruN orig/src/Main.cpp port/src/Main.cpp
-          --- orig/src/Main.cpp	2026-12-01 08:32:11.151784154 +0000
-          +++ port/src/Main.cpp	2026-12-01 08:32:11.180904531 +0000
+          --- orig/src/Main.cpp	2026-12-02 11:38:18.568768609 +0000
+          +++ port/src/Main.cpp	2026-12-02 11:38:18.598039506 +0000
           @@ -1,6 +1,11 @@
            #include "stdafx.h"
            
@@ -1759,8 +1760,8 @@ jobs:
            #if OS_NAME == OS_WINDOWS
                _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
           diff -ruN orig/src/OpenGLDefs.h port/src/OpenGLDefs.h
-          --- orig/src/OpenGLDefs.h	2026-12-01 08:32:11.137499714 +0000
-          +++ port/src/OpenGLDefs.h	2026-12-01 08:32:11.166996357 +0000
+          --- orig/src/OpenGLDefs.h	2026-12-02 11:38:18.554920003 +0000
+          +++ port/src/OpenGLDefs.h	2026-12-02 11:38:18.583047518 +0000
           @@ -89,6 +89,20 @@
            
            inline GLuint GetTextureInputFormatGL(eTextureFormat textureFormat)
@@ -1803,8 +1804,8 @@ jobs:
                {
                    case eTextureFormat_R8:
           diff -ruN orig/src/RenderingManager.cpp port/src/RenderingManager.cpp
-          --- orig/src/RenderingManager.cpp	2026-12-01 08:32:11.150499845 +0000
-          +++ port/src/RenderingManager.cpp	2026-12-01 08:32:11.179675554 +0000
+          --- orig/src/RenderingManager.cpp	2026-12-02 11:38:18.567509467 +0000
+          +++ port/src/RenderingManager.cpp	2026-12-02 11:38:18.596817251 +0000
           @@ -1,4 +1,9 @@
            #include "stdafx.h"
           +#ifdef CARNAGE_GLES2
@@ -1835,8 +1836,8 @@ jobs:
            }
            
           diff -ruN orig/src/SpriteManager.cpp port/src/SpriteManager.cpp
-          --- orig/src/SpriteManager.cpp	2026-12-01 08:32:11.147018825 +0000
-          +++ port/src/SpriteManager.cpp	2026-12-01 08:32:11.176319301 +0000
+          --- orig/src/SpriteManager.cpp	2026-12-02 11:38:18.564007012 +0000
+          +++ port/src/SpriteManager.cpp	2026-12-02 11:38:18.593441096 +0000
           @@ -8,6 +8,33 @@
            #include "GameCheatsWindow.h"
            #include "MemoryManager.h"
@@ -1925,8 +1926,8 @@ jobs:
            }
            
           diff -ruN orig/src/System.cpp port/src/System.cpp
-          --- orig/src/System.cpp	2026-12-01 08:32:11.132952803 +0000
-          +++ port/src/System.cpp	2026-12-01 08:32:11.162196515 +0000
+          --- orig/src/System.cpp	2026-12-02 11:38:18.550833517 +0000
+          +++ port/src/System.cpp	2026-12-02 11:38:18.578795087 +0000
           @@ -243,8 +243,13 @@
            
            double System::GetSystemSeconds() const
@@ -1943,7 +1944,7 @@ jobs:
            bool System::ExecuteFrame()
           diff -ruN orig/src/TouchControls.cpp port/src/TouchControls.cpp
           --- orig/src/TouchControls.cpp	1970-01-01 00:00:00.000000000 +0000
-          +++ port/src/TouchControls.cpp	2026-12-01 08:32:11.180351177 +0000
+          +++ port/src/TouchControls.cpp	2026-12-02 11:38:18.597505510 +0000
           @@ -0,0 +1,219 @@
           +#include "stdafx.h"
           +#include "TouchControls.h"
@@ -2166,7 +2167,7 @@ jobs:
           +}
           diff -ruN orig/src/TouchControls.h port/src/TouchControls.h
           --- orig/src/TouchControls.h	1970-01-01 00:00:00.000000000 +0000
-          +++ port/src/TouchControls.h	2026-12-01 08:32:11.175949551 +0000
+          +++ port/src/TouchControls.h	2026-12-02 11:38:18.593087851 +0000
           @@ -0,0 +1,67 @@
           +#pragma once
           +
@@ -2235,9 +2236,181 @@ jobs:
           +};
           +
           +extern TouchControls gTouchControls;
+          diff -ruN orig/src/path_utils.cpp port/src/path_utils.cpp
+          --- orig/src/path_utils.cpp	2026-12-02 11:38:18.562677871 +0000
+          +++ port/src/path_utils.cpp	2026-12-02 11:38:18.592092986 +0000
+          @@ -1,6 +1,162 @@
+           #include "stdafx.h"
+           #include "path_utils.h"
+           
+          +#ifdef CARNAGE_IOS
+          +// iOS 7: the system libc++ has no std::filesystem. Plain POSIX implementation.
+          +#include <dirent.h>
+          +#include <sys/stat.h>
+          +#include <unistd.h>
+          +#include <limits.h>
+          +#include <stdlib.h>
+          +#if defined(__APPLE__)
+          +#include <mach-o/dyld.h>
+          +#endif
+          +
+          +namespace cxx
+          +{
+          +
+          +static size_t strip_trailing_slashes(const std::string& p)
+          +{
+          +    size_t n = p.size();
+          +    while (n > 1 && p[n - 1] == '/') --n;
+          +    return n;
+          +}
+          +
+          +std::string get_parent_directory(std::string pathto)
+          +{
+          +    const size_t n = strip_trailing_slashes(pathto);
+          +    const size_t pos = pathto.rfind('/', n ? n - 1 : 0);
+          +    if (pos == std::string::npos) return std::string();
+          +    if (pos == 0) return "/";
+          +    return pathto.substr(0, pos);
+          +}
+          +
+          +std::string get_file_name(std::string pathto)
+          +{
+          +    if (!pathto.empty() && pathto.back() == '/') return std::string();
+          +    const size_t pos = pathto.rfind('/');
+          +    return pos == std::string::npos ? pathto : pathto.substr(pos + 1);
+          +}
+          +
+          +std::string get_name_without_extension(std::string pathto)
+          +{
+          +    std::string name = get_file_name(pathto);
+          +    if (name == "." || name == "..") return name;
+          +    const size_t dot = name.rfind('.');
+          +    return (dot == std::string::npos || dot == 0) ? name : name.substr(0, dot);
+          +}
+          +
+          +std::string get_file_extension(std::string pathto)
+          +{
+          +    std::string name = get_file_name(pathto);
+          +    if (name == "." || name == "..") return std::string();
+          +    const size_t dot = name.rfind('.');
+          +    return (dot == std::string::npos || dot == 0) ? std::string() : name.substr(dot);
+          +}
+          +
+          +std::string get_executable_path()
+          +{
+          +#if defined(__APPLE__)
+          +    char buffer[PATH_MAX];
+          +    uint32_t count = sizeof(buffer);
+          +    if (_NSGetExecutablePath(buffer, &count) == 0)
+          +    {
+          +        char resolved[PATH_MAX];
+          +        if (realpath(buffer, resolved) != nullptr)
+          +        {
+          +            return std::string(resolved);
+          +        }
+          +        return std::string(buffer);
+          +    }
+          +    return std::string();
+          +#else
+          +    char buffer[PATH_MAX];
+          +    ssize_t count = readlink("/proc/self/exe", buffer, PATH_MAX);
+          +    return std::string(buffer, (count > 0) ? count : 0);
+          +#endif
+          +}
+          +
+          +bool is_file_exists(std::string pathto)
+          +{
+          +    struct stat st;
+          +    return ::stat(pathto.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+          +}
+          +
+          +bool is_directory_exists(std::string pathto)
+          +{
+          +    struct stat st;
+          +    return ::stat(pathto.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+          +}
+          +
+          +bool ensure_path_exists(std::string pathto)
+          +{
+          +    if (pathto.empty() || is_directory_exists(pathto))
+          +        return false; // nothing was created (same contract as std::filesystem::create_directories)
+          +
+          +    bool created = false;
+          +    for (size_t pos = 1; pos <= pathto.size(); ++pos)
+          +    {
+          +        if (pos == pathto.size() || pathto[pos] == '/')
+          +        {
+          +            const std::string part = pathto.substr(0, pos);
+          +            if (!part.empty() && !is_directory_exists(part))
+          +            {
+          +                if (::mkdir(part.c_str(), 0755) != 0)
+          +                    return false;
+          +                created = true;
+          +            }
+          +        }
+          +    }
+          +    return created;
+          +}
+          +
+          +void enum_files(std::string pathto, enum_files_proc enumproc)
+          +{
+          +    DIR* dir = ::opendir(pathto.c_str());
+          +    if (dir == nullptr)
+          +        return;
+          +
+          +    while (struct dirent* entry = ::readdir(dir))
+          +    {
+          +        const std::string name = entry->d_name;
+          +        if (name == "." || name == "..")
+          +            continue;
+          +        enumproc(name);
+          +    }
+          +    ::closedir(dir);
+          +}
+          +
+          +void enum_files_recursive(std::string pathto, enum_files_proc enumproc)
+          +{
+          +    DIR* dir = ::opendir(pathto.c_str());
+          +    if (dir == nullptr)
+          +        return;
+          +
+          +    std::vector<std::string> subdirs;
+          +    while (struct dirent* entry = ::readdir(dir))
+          +    {
+          +        const std::string name = entry->d_name;
+          +        if (name == "." || name == "..")
+          +            continue;
+          +        enumproc(name);
+          +        const std::string full = pathto + "/" + name;
+          +        if (is_directory_exists(full))
+          +        {
+          +            subdirs.push_back(full);
+          +        }
+          +    }
+          +    ::closedir(dir);
+          +
+          +    for (const std::string& subdir: subdirs)
+          +    {
+          +        enum_files_recursive(subdir, enumproc);
+          +    }
+          +}
+          +
+          +} // namespace cxx
+          +
+          +#else // CARNAGE_IOS
+          +
+           #if OS_NAME == OS_MACOS
+               namespace filesystem = std::filesystem;
+           #elif defined(__EMSCRIPTEN__)
+          @@ -115,3 +271,5 @@
+           }
+           
+           } // namespace cxx
+          +
+          +#endif // CARNAGE_IOS
           diff -ruN orig/src/stdafx.h port/src/stdafx.h
-          --- orig/src/stdafx.h	2026-12-01 08:32:11.149298762 +0000
-          +++ port/src/stdafx.h	2026-12-01 08:32:11.178553481 +0000
+          --- orig/src/stdafx.h	2026-12-02 11:38:18.566260794 +0000
+          +++ port/src/stdafx.h	2026-12-02 11:38:18.595679654 +0000
           @@ -51,6 +51,9 @@
            #include <functional>
            
@@ -2257,8 +2430,8 @@ jobs:
            // glm
            #define GLM_ENABLE_EXPERIMENTAL
           diff -ruN orig/src/strings.h port/src/strings.h
-          --- orig/src/strings.h	2026-12-01 08:32:11.136776837 +0000
-          +++ port/src/strings.h	2026-12-01 08:32:11.166215070 +0000
+          --- orig/src/strings.h	2026-12-02 11:38:18.554320755 +0000
+          +++ port/src/strings.h	2026-12-02 11:38:18.582454031 +0000
           @@ -1,5 +1,8 @@
            #pragma once
            
@@ -4773,11 +4946,17 @@ jobs:
           // as `extern template` (defined in libc++.dylib), but the old libc++.dylib of the iPhoneOS 9.3 SDK / iOS 7 does not
           // export them. Provide the definitions here so the linker finds the vtables and basic_stringbuf::str().
           #include <sstream>
+          #include <fstream>
 
           template class std::basic_stringbuf<char>;
           template class std::basic_stringstream<char>;
           template class std::basic_istringstream<char>;
           template class std::basic_ostringstream<char>;
+          // same for the file streams (std::ifstream / std::ofstream / std::fstream)
+          template class std::basic_filebuf<char>;
+          template class std::basic_ifstream<char>;
+          template class std::basic_ofstream<char>;
+          template class std::basic_fstream<char>;
           CRIOS_EOF
           # game resources (config, fonts, GLSL ES shaders) travel inside the .app as <App>/gamedata
           mkdir -p ios/Resources
