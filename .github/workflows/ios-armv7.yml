@@ -2860,6 +2860,7 @@ jobs:
           # --- MapRenderer: mesh analysis, table cross-check, draw-state dump --------------------------
           MR_DIAG = r'''#ifdef CARNAGE_GLES2
           #include <cmath>
+          #include "OpenGLDefs.h"
           extern std::vector<unsigned int> gEs2DiagTileNonZero; // SpriteManager.cpp
 
           static std::vector<unsigned char> gEs2DiagFrameRemaps; // per block frame index: bitmask of remap values the city mesh uses
@@ -2934,7 +2935,7 @@ jobs:
           {
               gEs2DiagCrossChecked = true;
               StyleData& style = gGameMap.mStyleData;
-              const std::vector<unsigned short>& frames = gSpriteManager.mBlocksIndices;
+              const std::vector<unsigned short>& frames = gSpriteManager.Es2DiagBlocksIndices();
               const int totalTiles = style.GetBlockTexturesCount();
               const int atlasCapacity = ES2_ATLAS_COLS * ES2_ATLAS_ROWS;
               const int palCount = static_cast<int>(style.mPalettes.size());
@@ -2997,8 +2998,7 @@ jobs:
           src = open('src/MapRenderer.cpp', encoding='utf-8').read()
           assert re.search(r"^(bool|void) MapRenderer::BuildMapMesh\(\)", src, re.M), "BuildMapMesh() definition not found"
           def f_mr2(s):
-              m = re.search(r"^(bool|void) MapRenderer::BuildMapMesh\(\)", s, re.M)
-              s = s[:m.start()] + MR_DIAG + s[m.start():]
+              s = once(s, '#include "TrafficManager.h"\n', '#include "TrafficManager.h"\n\n' + MR_DIAG)
               s = once(s, "    // upload map geometry to video memory\n",
                   "#ifdef CARNAGE_GLES2\n    Es2Diag_AnalyzeCityMesh(blocksMesh);\n#endif\n    // upload map geometry to video memory\n")
               old = ("            ++mRenderStats.mBlockChunksDrawnCount;\n"
@@ -3027,6 +3027,12 @@ jobs:
                      "    gRenderManager.mCityMeshProgram.Deactivate();")
               return once(s, old, new)
           edit('src/MapRenderer.cpp', f_mr2)
+          def f_sm_h(s):
+              # first public section of the class: add the accessor used by the diagnostics
+              i = s.index("class SpriteManager final")
+              j = s.index("public:\n", i) + len("public:\n")
+              return s[:j] + "    const std::vector<unsigned short>& Es2DiagBlocksIndices() const { return mBlocksIndices; }\n" + s[j:]
+          edit('src/SpriteManager.h', f_sm_h)
           print("ES2 diagnostics v2 added")
           CRPAL_EOF
           grep -n ES2_PAL src/GlesCompat.h
