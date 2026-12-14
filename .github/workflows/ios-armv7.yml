@@ -2445,7 +2445,7 @@ jobs:
           patch -p1 --no-backup-if-mismatch < /tmp/carnage_ios.patch
           ls src/GlesCompat.h src/GraphicsDevice_IOS.inl src/TouchControls.cpp gamedata/shaders_es2
 
-      - name: Fix the ES2 palettes table (palette atlas 2048x1024 instead of 256x512)
+      - name: ES2 fixes - palettes atlas 2048x1024 + ES2DIAG diagnostics
         run: |
           set -e
           python3 - <<'CRPAL_EOF'
@@ -2541,6 +2541,493 @@ jobs:
               return pat.sub(lambda m: new, s)
           edit('src/SpriteManager.cpp', f_sm)
           print("palette atlas fix applied")
+
+          # =====================================================================================
+          # ES2 diagnostics: everything goes to the game log (Documents/carnage3d), prefix "ES2DIAG"
+          # =====================================================================================
+
+          # --- prototypes + logging glCheckError for the release ES2 build -----------------------
+          def f_gldefs(s):
+              s = once(s, "#define OPENGL_CORE_PROFILE\n",
+                  "#define OPENGL_CORE_PROFILE\n\n"
+                  "#ifdef CARNAGE_GLES2\n"
+                  "void Es2Diag_GlError(unsigned int errcode, const char* where, int line);\n"
+                  "void Es2Diag_LogCaps();\n"
+                  "void Es2Diag_DumpDrawState(const char* tag);\n"
+                  "#endif\n")
+              return once(s, "#else\n    #define glCheckError()\n#endif",
+                  "#elif defined(CARNAGE_GLES2)\n"
+                  "    #define glCheckError() { unsigned int es2diag_err = (unsigned int) ::glGetError(); if (es2diag_err != 0) Es2Diag_GlError(es2diag_err, __FUNCTION__, __LINE__); }\n"
+                  "#else\n    #define glCheckError()\n#endif")
+          edit('src/OpenGLDefs.h', f_gldefs)
+
+          # --- device caps at startup ------------------------------------------------------------
+          edit('src/GraphicsDevice_IOS.inl', lambda s: once(s,
+              "    QueryGraphicsDeviceCaps();\n",
+              "    QueryGraphicsDeviceCaps();\n    Es2Diag_LogCaps();\n"))
+
+          # --- GpuProgram.cpp: diagnostics helpers + shader debug mode preamble --------------------
+          GPU_DIAG = r'''#ifdef CARNAGE_GLES2
+          extern "C" int bsios_get_documents_path(char* buffer, size_t buffer_size);
+
+          void Es2Diag_GlError(unsigned int errcode, const char* where, int line)
+          {
+              static int sLogged = 0;
+              if (sLogged >= 300)
+                  return;
+              ++sLogged;
+              gConsole.LogMessage(eLogMessage_Error, "ES2DIAG GL error 0x%04X in %s (line %d)%s", errcode, where, line,
+                  sLogged == 300 ? " - further GL errors are suppressed" : "");
+          }
+
+          // Documents/es2dbg.txt contains one number 0..9: the debug output mode of the city shader (0 or no file = normal)
+          static int Es2Diag_DebugMode()
+          {
+              static int sMode = -1;
+              if (sMode >= 0)
+                  return sMode;
+              sMode = 0;
+              char docs[1024] = {};
+              if (bsios_get_documents_path(docs, sizeof(docs)) > 0)
+              {
+                  std::string path = std::string(docs) + "/es2dbg.txt";
+                  FILE* f = ::fopen(path.c_str(), "r");
+                  if (f)
+                  {
+                      int v = 0;
+                      if (::fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 9)
+                          sMode = v;
+                      ::fclose(f);
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG %s found: city shader debug mode %d", path.c_str(), sMode);
+                  }
+                  else
+                  {
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG no %s: normal city shader (debug mode 0)", path.c_str());
+                  }
+              }
+              return sMode;
+          }
+
+          static const char* Es2Diag_Preamble()
+          {
+              static std::string sPreamble;
+              if (sPreamble.empty())
+              {
+                  char line[64];
+                  ::snprintf(line, sizeof(line), "#define ES2_DEBUG_MODE %d\n", Es2Diag_DebugMode());
+                  sPreamble = std::string(gGLSL_version_string) + line;
+              }
+              return sPreamble.c_str();
+          }
+          #define GLSL_PREAMBLE Es2Diag_Preamble()
+
+          static void Es2Diag_LogString(const char* label, GLenum name)
+          {
+              const char* s = (const char*) ::glGetString(name);
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG %s: %s", label, s ? s : "(null)");
+          }
+
+          void Es2Diag_LogCaps()
+          {
+              Es2Diag_LogString("GL_VERSION", GL_VERSION);
+              Es2Diag_LogString("GL_RENDERER", GL_RENDERER);
+              Es2Diag_LogString("GL_VENDOR", GL_VENDOR);
+              Es2Diag_LogString("GLSL version", GL_SHADING_LANGUAGE_VERSION);
+
+              const char* ext = (const char*) ::glGetString(GL_EXTENSIONS);
+              if (ext)
+              {
+                  const size_t len = ::strlen(ext);
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG extensions (%d chars): element_index_uint=%d texture_npot=%d standard_derivatives=%d depth24=%d",
+                      (int) len, ::strstr(ext, "GL_OES_element_index_uint") != nullptr, ::strstr(ext, "GL_OES_texture_npot") != nullptr,
+                      ::strstr(ext, "GL_OES_standard_derivatives") != nullptr, ::strstr(ext, "GL_OES_depth24") != nullptr);
+                  for (size_t pos = 0; pos < len; pos += 160)
+                  {
+                      char chunk[192];
+                      ::snprintf(chunk, sizeof(chunk), "%.160s", ext + pos);
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG ext[%d]: %s", (int) pos, chunk);
+                  }
+              }
+
+              struct { const char* name; GLenum id; } ints[] = {
+                  { "MAX_TEXTURE_SIZE", GL_MAX_TEXTURE_SIZE }, { "MAX_RENDERBUFFER_SIZE", GL_MAX_RENDERBUFFER_SIZE },
+                  { "MAX_VERTEX_ATTRIBS", GL_MAX_VERTEX_ATTRIBS }, { "MAX_VERTEX_UNIFORM_VECTORS", GL_MAX_VERTEX_UNIFORM_VECTORS },
+                  { "MAX_VARYING_VECTORS", GL_MAX_VARYING_VECTORS }, { "MAX_FRAGMENT_UNIFORM_VECTORS", GL_MAX_FRAGMENT_UNIFORM_VECTORS },
+                  { "MAX_TEXTURE_IMAGE_UNITS", GL_MAX_TEXTURE_IMAGE_UNITS }, { "MAX_VERTEX_TEXTURE_IMAGE_UNITS", GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS },
+              };
+              for (const auto& it : ints)
+              {
+                  GLint value = -1;
+                  ::glGetIntegerv(it.id, &value);
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG %s = %d", it.name, value);
+              }
+
+              struct { const char* name; GLenum shader; GLenum prec; } precisions[] = {
+                  { "fragment highp float", GL_FRAGMENT_SHADER, GL_HIGH_FLOAT }, { "fragment mediump float", GL_FRAGMENT_SHADER, GL_MEDIUM_FLOAT },
+                  { "fragment highp int", GL_FRAGMENT_SHADER, GL_HIGH_INT }, { "vertex highp float", GL_VERTEX_SHADER, GL_HIGH_FLOAT },
+              };
+              for (const auto& it : precisions)
+              {
+                  GLint range[2] = { 0, 0 };
+                  GLint precision = 0;
+                  ::glGetShaderPrecisionFormat(it.shader, it.prec, range, &precision);
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG precision %s: range 2^%d..2^%d, %d bits%s", it.name, range[0], range[1], precision,
+                      precision == 0 ? "  <-- NOT SUPPORTED (index math in the shaders needs highp)" : "");
+              }
+              (void) Es2Diag_DebugMode();
+              for (GLenum e = ::glGetError(); e != GL_NO_ERROR; e = ::glGetError())
+                  Es2Diag_GlError(e, "Es2Diag_LogCaps", __LINE__);
+          }
+
+          void Es2Diag_DumpDrawState(const char* tag)
+          {
+              GLint prog = 0, activeTex = 0, arrayBuf = 0, elemBuf = 0, arraySize = 0, elemSize = 0;
+              ::glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
+              ::glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTex);
+              ::glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &arrayBuf);
+              ::glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &elemBuf);
+              if (arrayBuf) ::glGetBufferParameteriv(GL_ARRAY_BUFFER, GL_BUFFER_SIZE, &arraySize);
+              if (elemBuf) ::glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &elemSize);
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] program %d, active texture unit %d, vertex buffer %d (%d bytes), index buffer %d (%d bytes)",
+                  tag, prog, activeTex - GL_TEXTURE0, arrayBuf, arraySize, elemBuf, elemSize);
+
+              for (int unit = 0; unit < 4; ++unit)
+              {
+                  ::glActiveTexture(GL_TEXTURE0 + unit);
+                  GLint bound = 0, minF = 0, magF = 0, wrapS = 0, wrapT = 0;
+                  ::glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+                  if (bound)
+                  {
+                      ::glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &minF);
+                      ::glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &magF);
+                      ::glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, &wrapS);
+                      ::glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, &wrapT);
+                  }
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] unit %d: texture %d min 0x%04X mag 0x%04X wrapS 0x%04X wrapT 0x%04X%s",
+                      tag, unit, bound, minF, magF, wrapS, wrapT, bound ? "" : "  <-- NOTHING BOUND");
+              }
+              ::glActiveTexture(activeTex);
+
+              if (prog)
+              {
+                  for (int i = 0; i < 4; ++i)
+                  {
+                      char name[16];
+                      ::snprintf(name, sizeof(name), "tex_%d", i);
+                      const GLint loc = ::glGetUniformLocation(prog, name);
+                      GLint value = -1;
+                      if (loc >= 0) ::glGetUniformiv(prog, loc, &value);
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] sampler %s: location %d, texture unit %d", tag, name, loc, value);
+                  }
+                  const GLint locVP = ::glGetUniformLocation(prog, "view_projection_matrix");
+                  if (locVP >= 0)
+                  {
+                      GLfloat m[16] = {};
+                      ::glGetUniformfv(prog, locVP, m);
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] view_projection_matrix: %.4g %.4g %.4g %.4g | %.4g %.4g %.4g %.4g", tag,
+                          m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7]);
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s]                         : %.4g %.4g %.4g %.4g | %.4g %.4g %.4g %.4g", tag,
+                          m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
+                  }
+                  else
+                  {
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] uniform view_projection_matrix not found", tag);
+                  }
+                  GLint numAttribs = 0;
+                  ::glGetProgramiv(prog, GL_ACTIVE_ATTRIBUTES, &numAttribs);
+                  for (int i = 0; i < numAttribs; ++i)
+                  {
+                      char name[64] = {};
+                      GLint size = 0;
+                      GLenum type = 0;
+                      ::glGetActiveAttrib(prog, i, sizeof(name), nullptr, &size, &type, name);
+                      gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] shader attribute %s: location %d, type 0x%04X", tag, name, ::glGetAttribLocation(prog, name), type);
+                  }
+                  ::glValidateProgram(prog);
+                  GLint ok = 0, logLen = 0;
+                  ::glGetProgramiv(prog, GL_VALIDATE_STATUS, &ok);
+                  ::glGetProgramiv(prog, GL_INFO_LOG_LENGTH, &logLen);
+                  char logBuf[400] = {};
+                  if (logLen > 1) ::glGetProgramInfoLog(prog, sizeof(logBuf) - 1, nullptr, logBuf);
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] glValidateProgram: %s %s", tag, ok ? "OK" : "FAILED", logBuf);
+              }
+
+              for (int a = 0; a < 8; ++a)
+              {
+                  GLint enabled = 0, size = 0, type = 0, normalized = 0, stride = 0, buffer = 0;
+                  void* pointer = nullptr;
+                  ::glGetVertexAttribiv(a, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &enabled);
+                  if (!enabled)
+                      continue;
+                  ::glGetVertexAttribiv(a, GL_VERTEX_ATTRIB_ARRAY_SIZE, &size);
+                  ::glGetVertexAttribiv(a, GL_VERTEX_ATTRIB_ARRAY_TYPE, &type);
+                  ::glGetVertexAttribiv(a, GL_VERTEX_ATTRIB_ARRAY_NORMALIZED, &normalized);
+                  ::glGetVertexAttribiv(a, GL_VERTEX_ATTRIB_ARRAY_STRIDE, &stride);
+                  ::glGetVertexAttribiv(a, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &buffer);
+                  ::glGetVertexAttribPointerv(a, GL_VERTEX_ATTRIB_ARRAY_POINTER, &pointer);
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] vertex attrib %d: size %d type 0x%04X normalized %d stride %d buffer %d offset %lu",
+                      tag, a, size, type, normalized, stride, buffer, (unsigned long) (size_t) pointer);
+              }
+
+              GLint cullMode = 0, frontFace = 0, depthFunc = 0, vp[4] = {};
+              GLboolean depthMask = 0, colorMask[4] = {};
+              ::glGetIntegerv(GL_CULL_FACE_MODE, &cullMode);
+              ::glGetIntegerv(GL_FRONT_FACE, &frontFace);
+              ::glGetIntegerv(GL_DEPTH_FUNC, &depthFunc);
+              ::glGetIntegerv(GL_VIEWPORT, vp);
+              ::glGetBooleanv(GL_DEPTH_WRITEMASK, &depthMask);
+              ::glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG [%s] state: depth_test %d, cull_face %d (mode 0x%04X, front face 0x%04X), blend %d, scissor %d, depth func 0x%04X, depth mask %d, color mask %d%d%d%d, viewport %d %d %d %d",
+                  tag, ::glIsEnabled(GL_DEPTH_TEST), ::glIsEnabled(GL_CULL_FACE), cullMode, frontFace, ::glIsEnabled(GL_BLEND), ::glIsEnabled(GL_SCISSOR_TEST),
+                  depthFunc, depthMask, colorMask[0], colorMask[1], colorMask[2], colorMask[3], vp[0], vp[1], vp[2], vp[3]);
+              for (GLenum e = ::glGetError(); e != GL_NO_ERROR; e = ::glGetError())
+                  Es2Diag_GlError(e, "Es2Diag_DumpDrawState", __LINE__);
+          }
+          #else
+          #define GLSL_PREAMBLE gGLSL_version_string
+          #endif
+
+          '''
+          def f_gpu(s):
+              s = once(s, "static const char* gGLSL_vertex_shader_string = ", GPU_DIAG + "static const char* gGLSL_vertex_shader_string = ")
+              s = once(s, "const char* vertSource[] = { gGLSL_version_string, ", "const char* vertSource[] = { GLSL_PREAMBLE, ")
+              return once(s, "const char* fragSource[] = { gGLSL_version_string, ", "const char* fragSource[] = { GLSL_PREAMBLE, ")
+          edit('src/GpuProgram.cpp', f_gpu)
+
+          # --- shader debug modes ------------------------------------------------------------------
+          def f_city_dbg(s):
+              old = "    float palColor = floor(texture2D(tex_0, atlasUv).r * 255.0 + 0.5);\n"
+              new = old + '''#if ES2_DEBUG_MODE == 1
+              gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0); return;                       // flat magenta: geometry / depth / culling
+          #elif ES2_DEBUG_MODE == 2
+              gl_FragColor = (blockTexture >= ES2_ATLAS_COLS * ES2_ATLAS_ROWS) ? vec4(0.0, 1.0, 0.0, 1.0) :
+                  vec4(blockTexture / 1024.0, 0.0, 1.0 - blockTexture / 1024.0, 1.0); return;   // tile index heat (green = outside the atlas)
+          #elif ES2_DEBUG_MODE == 3
+              gl_FragColor = vec4(vec3(palColor / 255.0), 1.0); return;               // raw atlas texel, no palette
+          #elif ES2_DEBUG_MODE == 4
+              gl_FragColor = (paletteIndex >= ES2_PAL_COLS * ES2_PALETTES_HEIGHT) ? vec4(0.0, 1.0, 0.0, 1.0) :
+                  vec4(vec3(paletteIndex / 8192.0), 1.0); return;                     // palette index (green = outside the palettes atlas)
+          #elif ES2_DEBUG_MODE == 5
+              gl_FragColor = vec4(Texcoord, 0.0, 1.0); return;                        // face uv
+          #elif ES2_DEBUG_MODE == 6
+              gl_FragColor = vec4(vec3(BlockFrame / 4096.0), 1.0); return;            // block frame index
+          #elif ES2_DEBUG_MODE == 7
+              gl_FragColor = vec4(atlasUv, 0.0, 1.0); return;                         // atlas uv
+          #elif ES2_DEBUG_MODE == 8
+              gl_FragColor = vec4(Remap / 3.0, Transparency, 0.0, 1.0); return;       // remap (red) / transparency (green)
+          #endif
+          '''
+              return once(s, old, new)
+          edit('gamedata/shaders_es2/city_mesh.glsl', f_city_dbg)
+
+          # --- SpriteManager: per-tile upload stats ------------------------------------------------
+          def f_sm_diag(s):
+              s = once(s, "const int ObjectsTextureSizeX = 2048;",
+                  "#ifdef CARNAGE_GLES2\nstd::vector<unsigned int> gEs2DiagTileNonZero; // per uploaded block tile: number of non-zero texels\n#endif\n\n"
+                  "const int ObjectsTextureSizeX = 2048;")
+              pat = re.compile(
+                  r"(    const int totalTextures = cityStyle\.GetBlockTexturesCount\(\);\n)"
+                  r"(    assert\(totalTextures > 0\);\n    if \(totalTextures == 0\)\n    \{\n        gConsole\.LogMessage\(eLogMessage_Warning, \"Skip building blocks atlas\")")
+              assert len(pat.findall(s)) == 1, "blocks atlas count block not found"
+              diag = ('#ifdef CARNAGE_GLES2\n'
+                      '    gEs2DiagTileNonZero.clear();\n'
+                      '    gConsole.LogMessage(eLogMessage_Info, "ES2DIAG blocks atlas: %d block textures, atlas capacity %d (%dx%d tiles), tile %dx%d, atlas %dx%d texels",\n'
+                      '        totalTextures, ES2_ATLAS_COLS * ES2_ATLAS_ROWS, ES2_ATLAS_COLS, ES2_ATLAS_ROWS, MAP_BLOCK_TEXTURE_DIMS, MAP_BLOCK_TEXTURE_DIMS,\n'
+                      '        ES2_ATLAS_COLS * MAP_BLOCK_TEXTURE_DIMS, ES2_ATLAS_ROWS * MAP_BLOCK_TEXTURE_DIMS);\n'
+                      '    if (totalTextures > ES2_ATLAS_COLS * ES2_ATLAS_ROWS)\n'
+                      '    {\n'
+                      '        gConsole.LogMessage(eLogMessage_Warning, "ES2DIAG blocks atlas is TOO SMALL: %d > %d", totalTextures, ES2_ATLAS_COLS * ES2_ATLAS_ROWS);\n'
+                      '    }\n'
+                      '#endif\n')
+              s = pat.sub(lambda m: m.group(1) + diag + m.group(2), s)
+              old = "            // upload bitmap to gpu\n"
+              new = ('#ifdef CARNAGE_GLES2\n'
+                     '            {\n'
+                     '                const unsigned char* px = reinterpret_cast<const unsigned char*>(blockBitmap.mData);\n'
+                     '                unsigned int nonZero = 0;\n'
+                     '                for (int ipx = 0; ipx < MAP_BLOCK_TEXTURE_DIMS * MAP_BLOCK_TEXTURE_DIMS; ++ipx) { if (px[ipx]) ++nonZero; }\n'
+                     '                gEs2DiagTileNonZero.push_back(nonZero);\n'
+                     '                if (currentLayerIndex < 3 || (currentLayerIndex % 256) == 0)\n'
+                     '                {\n'
+                     '                    gConsole.LogMessage(eLogMessage_Info, "ES2DIAG tile %d: non-zero texels %u, first bytes %02X %02X %02X %02X %02X %02X %02X %02X",\n'
+                     '                        currentLayerIndex, nonZero, px[0], px[1], px[2], px[3], px[4], px[5], px[6], px[7]);\n'
+                     '                }\n'
+                     '            }\n'
+                     '#endif\n') + old
+              return once(s, old, new)
+          edit('src/SpriteManager.cpp', f_sm_diag)
+
+          # --- MapRenderer: mesh analysis, table cross-check, draw-state dump --------------------------
+          MR_DIAG = r'''#ifdef CARNAGE_GLES2
+          #include <cmath>
+          extern std::vector<unsigned int> gEs2DiagTileNonZero; // SpriteManager.cpp
+
+          static std::vector<unsigned char> gEs2DiagFrameRemaps; // per block frame index: bitmask of remap values the city mesh uses
+          static bool gEs2DiagCrossChecked = false;
+
+          static void Es2Diag_AnalyzeCityMesh(const CityMeshData& mesh)
+          {
+              const size_t vcount = mesh.mBlocksVertices.size();
+              const size_t icount = mesh.mBlocksIndices.size();
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG city mesh: %u vertices, %u indices (%u triangles), vertex size %u, index size %u, needs 32-bit indices: %s",
+                  (unsigned) vcount, (unsigned) icount, (unsigned) (icount / 3), (unsigned) Sizeof_CityVertex3D, (unsigned) Sizeof_DrawIndex, vcount > 65536 ? "YES" : "no");
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG vertex layout: position at %u, texcoord at %u, remap at %u, transparency at %u",
+                  (unsigned) offsetof(CityVertex3D, mPosition), (unsigned) offsetof(CityVertex3D, mTexcoord),
+                  (unsigned) offsetof(CityVertex3D, mRemap), (unsigned) offsetof(CityVertex3D, mTransparency));
+
+              DrawIndex maxIndex = 0;
+              unsigned int badIndices = 0;
+              for (DrawIndex idx : mesh.mBlocksIndices)
+              {
+                  if (idx > maxIndex) maxIndex = idx;
+                  if (idx >= vcount) ++badIndices;
+              }
+              float bbMin[3] = { 1e30f, 1e30f, 1e30f }, bbMax[3] = { -1e30f, -1e30f, -1e30f };
+              float uMin = 1e30f, uMax = -1e30f, vMin = 1e30f, vMax = -1e30f, zMin = 1e30f, zMax = -1e30f;
+              unsigned int remapMin = 0xFFFF, remapMax = 0, trMin = 0xFFFF, trMax = 0, nonFinite = 0;
+              gEs2DiagFrameRemaps.clear();
+              for (const CityVertex3D& vtx : mesh.mBlocksVertices)
+              {
+                  const float pos[3] = { vtx.mPosition.x, vtx.mPosition.y, vtx.mPosition.z };
+                  for (int i = 0; i < 3; ++i)
+                  {
+                      if (!std::isfinite(pos[i])) { ++nonFinite; continue; }
+                      if (pos[i] < bbMin[i]) bbMin[i] = pos[i];
+                      if (pos[i] > bbMax[i]) bbMax[i] = pos[i];
+                  }
+                  if (vtx.mTexcoord.x < uMin) uMin = vtx.mTexcoord.x;
+                  if (vtx.mTexcoord.x > uMax) uMax = vtx.mTexcoord.x;
+                  if (vtx.mTexcoord.y < vMin) vMin = vtx.mTexcoord.y;
+                  if (vtx.mTexcoord.y > vMax) vMax = vtx.mTexcoord.y;
+                  if (vtx.mTexcoord.z < zMin) zMin = vtx.mTexcoord.z;
+                  if (vtx.mTexcoord.z > zMax) zMax = vtx.mTexcoord.z;
+                  if (vtx.mRemap < remapMin) remapMin = vtx.mRemap;
+                  if (vtx.mRemap > remapMax) remapMax = vtx.mRemap;
+                  if (vtx.mTransparency < trMin) trMin = vtx.mTransparency;
+                  if (vtx.mTransparency > trMax) trMax = vtx.mTransparency;
+                  const int frame = static_cast<int>(vtx.mTexcoord.z + 0.5f);
+                  if (frame >= 0 && frame < 65536)
+                  {
+                      if (static_cast<size_t>(frame) >= gEs2DiagFrameRemaps.size()) gEs2DiagFrameRemaps.resize(frame + 1, 0);
+                      gEs2DiagFrameRemaps[frame] |= static_cast<unsigned char>(1u << (vtx.mRemap & 7));
+                  }
+              }
+              int framesUsed = 0;
+              for (unsigned char m : gEs2DiagFrameRemaps) { if (m) ++framesUsed; }
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG city mesh indices: max index %u, indices out of vertex range %u, non-finite coordinates %u",
+                  (unsigned) maxIndex, badIndices, nonFinite);
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG city mesh bbox: x %.2f..%.2f, y %.2f..%.2f, z %.2f..%.2f", bbMin[0], bbMax[0], bbMin[1], bbMax[1], bbMin[2], bbMax[2]);
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG city mesh attributes: uv x %.3f..%.3f, y %.3f..%.3f, block frame %.1f..%.1f (%d distinct), remap %u..%u, transparency %u..%u",
+                  uMin, uMax, vMin, vMax, zMin, zMax, framesUsed, remapMin, remapMax, trMin, trMax);
+              const size_t samples[] = { 0, 1, 2, 3, vcount / 2, vcount > 0 ? vcount - 1 : 0 };
+              for (size_t isample : samples)
+              {
+                  if (isample >= vcount) continue;
+                  const CityVertex3D& v = mesh.mBlocksVertices[isample];
+                  gConsole.LogMessage(eLogMessage_Info, "ES2DIAG vertex %u: pos (%.2f %.2f %.2f) uv (%.3f %.3f) frame %.1f remap %u transparency %u",
+                      (unsigned) isample, v.mPosition.x, v.mPosition.y, v.mPosition.z, v.mTexcoord.x, v.mTexcoord.y, v.mTexcoord.z, v.mRemap, v.mTransparency);
+              }
+          }
+
+          // run on the first frame, when the sprite manager tables exist: follows what the city shader does for every block frame the mesh uses
+          static void Es2Diag_CrossCheckTables()
+          {
+              gEs2DiagCrossChecked = true;
+              StyleData& style = gGameMap.mStyleData;
+              const std::vector<unsigned short>& frames = gSpriteManager.mBlocksIndices;
+              const int totalTiles = style.GetBlockTexturesCount();
+              const int atlasCapacity = ES2_ATLAS_COLS * ES2_ATLAS_ROWS;
+              const int palCount = static_cast<int>(style.mPalettes.size());
+              const int palCapacity = ES2_PAL_COLS * ES2_PALETTES_HEIGHT;
+              const int tableCapacity = ES2_TABLE_DIM * ES2_TABLE_DIM;
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG tables: block frames %d (table capacity %d), palette indices %d (capacity %d), block textures %d (atlas capacity %d), palettes %d (atlas capacity %d)",
+                  (int) frames.size(), tableCapacity, (int) style.mPaletteIndices.size(), tableCapacity, totalTiles, atlasCapacity, palCount, palCapacity);
+
+              int frameOutOfTable = 0, tileOutOfRange = 0, tileOutOfAtlas = 0, emptyUsedTiles = 0, palIndexOutOfTable = 0, palOutOfRange = 0, palOutOfAtlas = 0, shown = 0, framesUsed = 0;
+              for (size_t iframe = 0; iframe < gEs2DiagFrameRemaps.size(); ++iframe)
+              {
+                  const unsigned char remapMask = gEs2DiagFrameRemaps[iframe];
+                  if (!remapMask) continue;
+                  ++framesUsed;
+                  if (iframe >= frames.size())
+                  {
+                      ++frameOutOfTable;
+                      if (shown++ < 8) gConsole.LogMessage(eLogMessage_Info, "ES2DIAG BAD frame %u is outside the block frames table", (unsigned) iframe);
+                      continue;
+                  }
+                  const int tile = frames[iframe];
+                  if (tile >= totalTiles) ++tileOutOfRange;
+                  if (tile >= atlasCapacity) ++tileOutOfAtlas;
+                  const unsigned int nonZero = (tile >= 0 && tile < static_cast<int>(gEs2DiagTileNonZero.size())) ? gEs2DiagTileNonZero[tile] : 0xFFFFFFFFu;
+                  if (nonZero == 0) ++emptyUsedTiles;
+                  for (int remap = 0; remap < 4; ++remap)
+                  {
+                      if (!(remapMask & (1 << remap))) continue;
+                      const size_t palIndexPos = static_cast<size_t>(tile) * 4 + remap;
+                      if (palIndexPos >= style.mPaletteIndices.size())
+                      {
+                          ++palIndexOutOfTable;
+                          continue;
+                      }
+                      const int pal = style.mPaletteIndices[palIndexPos];
+                      if (pal >= palCount) ++palOutOfRange;
+                      if (pal >= palCapacity) ++palOutOfAtlas;
+                      if (shown < 10 && (iframe % 97) == 0)
+                      {
+                          ++shown;
+                          gConsole.LogMessage(eLogMessage_Info, "ES2DIAG sample: frame %u -> tile %d (atlas cell %d,%d, non-zero texels %u) remap %d -> palette %d",
+                              (unsigned) iframe, tile, tile % ES2_ATLAS_COLS, tile / ES2_ATLAS_COLS, nonZero, remap, pal);
+                      }
+                  }
+              }
+              int emptyAll = 0;
+              for (unsigned int nz : gEs2DiagTileNonZero) { if (nz == 0) ++emptyAll; }
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG cross-check: %d frames used by the mesh; frames outside table %d; tiles >= block textures %d; tiles outside atlas %d; used tiles that are completely EMPTY %d; palette index slots outside table %d; palettes >= palette count %d; palettes outside atlas %d",
+                  framesUsed, frameOutOfTable, tileOutOfRange, tileOutOfAtlas, emptyUsedTiles, palIndexOutOfTable, palOutOfRange, palOutOfAtlas);
+              gConsole.LogMessage(eLogMessage_Info, "ES2DIAG uploaded tiles %d, completely empty tiles %d",
+                  (int) gEs2DiagTileNonZero.size(), emptyAll);
+          }
+          #endif
+
+          '''
+          def f_mr(s):
+              # helpers before MapRenderer::BuildMapMesh()
+              s = once(s, "bool MapRenderer::BuildMapMesh()\n", MR_DIAG + "bool MapRenderer::BuildMapMesh()\n") if s.count("bool MapRenderer::BuildMapMesh()\n") == 1 else s
+              return s
+          src = open('src/MapRenderer.cpp', encoding='utf-8').read()
+          assert re.search(r"^(bool|void) MapRenderer::BuildMapMesh\(\)", src, re.M), "BuildMapMesh() definition not found"
+          def f_mr2(s):
+              m = re.search(r"^(bool|void) MapRenderer::BuildMapMesh\(\)", s, re.M)
+              s = s[:m.start()] + MR_DIAG + s[m.start():]
+              s = once(s, "    // upload map geometry to video memory\n",
+                  "#ifdef CARNAGE_GLES2\n    Es2Diag_AnalyzeCityMesh(blocksMesh);\n#endif\n    // upload map geometry to video memory\n")
+              old = ("            ++mRenderStats.mBlockChunksDrawnCount;\n"
+                     "        }\n"
+                     "    }\n"
+                     "    gRenderManager.mCityMeshProgram.Deactivate();")
+              new = ("            ++mRenderStats.mBlockChunksDrawnCount;\n"
+                     "        }\n"
+                     "#ifdef CARNAGE_GLES2\n"
+                     "        static int sCityDiagFrames = 0;\n"
+                     "        if (sCityDiagFrames < 3)\n"
+                     "        {\n"
+                     "            ++sCityDiagFrames;\n"
+                     "            int chunksTotal = 0, chunksNonEmpty = 0;\n"
+                     "            unsigned int indicesTotal = 0;\n"
+                     "            for (const MapBlocksChunk& c: mMapBlocksChunks) { ++chunksTotal; indicesTotal += c.mIndicesCount; if (c.mIndicesCount > 0) ++chunksNonEmpty; }\n"
+                     "            gConsole.LogMessage(eLogMessage_Info, \"ES2DIAG city draw #%d: chunks %d (non-empty %d), indices %u, chunks drawn so far %d\",\n"
+                     "                sCityDiagFrames, chunksTotal, chunksNonEmpty, indicesTotal, static_cast<int>(mRenderStats.mBlockChunksDrawnCount));\n"
+                     "            if (!gEs2DiagCrossChecked) Es2Diag_CrossCheckTables();\n"
+                     "            char tag[32];\n"
+                     "            ::snprintf(tag, sizeof(tag), \"city draw #%d\", sCityDiagFrames);\n"
+                     "            Es2Diag_DumpDrawState(tag);\n"
+                     "        }\n"
+                     "#endif\n"
+                     "    }\n"
+                     "    gRenderManager.mCityMeshProgram.Deactivate();")
+              return once(s, old, new)
+          edit('src/MapRenderer.cpp', f_mr2)
+          print("ES2 diagnostics v2 added")
           CRPAL_EOF
           grep -n ES2_PAL src/GlesCompat.h
 
