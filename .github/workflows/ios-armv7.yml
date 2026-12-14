@@ -3034,6 +3034,19 @@ jobs:
               return s[:j] + "    const std::vector<unsigned short>& Es2DiagBlocksIndices() const { return mBlocksIndices; }\n" + s[j:]
           edit('src/SpriteManager.h', f_sm_h)
           print("ES2 diagnostics v2 added")
+
+          # --- the engine only printf()s its log, which is lost on a device: mirror it into bstone_trace.txt ---
+          def f_console(s):
+              s = once(s, '#include "cvars.h"\n',
+                  '#include "cvars.h"\n\n#ifdef CARNAGE_IOS\nextern "C" void bsios_trace(const char* fmt, ...);\n#endif\n')
+              return once(s,
+                  '        printf("%s\\n", ConsoleMessageBuffer);\n',
+                  '        printf("%s\\n", ConsoleMessageBuffer);\n'
+                  '#ifdef CARNAGE_IOS\n'
+                  '        bsios_trace("LOG %s", ConsoleMessageBuffer); // Documents/profile/bstone_trace.txt\n'
+                  '#endif\n')
+          edit('src/Console.cpp', f_console)
+          print("console log mirrored into the trace file")
           CRPAL_EOF
           grep -n ES2_PAL src/GlesCompat.h
 
