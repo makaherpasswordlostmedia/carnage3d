@@ -109,7 +109,7 @@ jobs:
           +precision highp float;
           +#else
           +#ifdef GL_FRAGMENT_PRECISION_HIGH
-          +precision highp float;
+          +precision highp float; precision highp sampler2D; // sampler2D defaults to lowp in fragment shaders: texture2D(..).r * 255.0 was evaluated in lowp (range -2..2) -> index noise
           +#else
           +precision mediump float;
           +#endif
@@ -198,7 +198,7 @@ jobs:
           +precision highp float;
           +#else
           +#ifdef GL_FRAGMENT_PRECISION_HIGH
-          +precision highp float;
+          +precision highp float; precision highp sampler2D; // sampler2D defaults to lowp in fragment shaders: texture2D(..).r * 255.0 was evaluated in lowp (range -2..2) -> index noise
           +#else
           +precision mediump float;
           +#endif
@@ -232,7 +232,7 @@ jobs:
           +precision highp float;
           +#else
           +#ifdef GL_FRAGMENT_PRECISION_HIGH
-          +precision highp float;
+          +precision highp float; precision highp sampler2D; // sampler2D defaults to lowp in fragment shaders: texture2D(..).r * 255.0 was evaluated in lowp (range -2..2) -> index noise
           +#else
           +precision mediump float;
           +#endif
@@ -271,7 +271,7 @@ jobs:
           +precision highp float;
           +#else
           +#ifdef GL_FRAGMENT_PRECISION_HIGH
-          +precision highp float;
+          +precision highp float; precision highp sampler2D; // sampler2D defaults to lowp in fragment shaders: texture2D(..).r * 255.0 was evaluated in lowp (range -2..2) -> index noise
           +#else
           +precision mediump float;
           +#endif
@@ -315,7 +315,7 @@ jobs:
           +precision highp float;
           +#else
           +#ifdef GL_FRAGMENT_PRECISION_HIGH
-          +precision highp float;
+          +precision highp float; precision highp sampler2D; // sampler2D defaults to lowp in fragment shaders: texture2D(..).r * 255.0 was evaluated in lowp (range -2..2) -> index noise
           +#else
           +precision mediump float;
           +#endif
@@ -381,7 +381,7 @@ jobs:
           +precision highp float;
           +#else
           +#ifdef GL_FRAGMENT_PRECISION_HIGH
-          +precision highp float;
+          +precision highp float; precision highp sampler2D; // sampler2D defaults to lowp in fragment shaders: texture2D(..).r * 255.0 was evaluated in lowp (range -2..2) -> index noise
           +#else
           +precision mediump float;
           +#endif
